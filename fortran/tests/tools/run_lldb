@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Run a test under LLDB and record its exit status in the specified file.
+
+echo 0 > "$2"
+log_file=$(mktemp "${TMPDIR:-/tmp}/prima-lldb.XXXXXX")
+trap 'rm -f "$log_file"' EXIT
+
+lldb --batch -k "thread backtrace all" -o run -- "$1" 2>&1 | tee "$log_file"
+lldb_status=${PIPESTATUS[0]}
+
+if [[ $lldb_status -ne 0 ]] || grep -Eq 'stop reason = (signal|exception)|Process [0-9]+ stopped' "$log_file"; then
+    [[ $lldb_status -ne 0 ]] || lldb_status=1
+    echo "$lldb_status" > "$2"
+fi
+
+exit 0

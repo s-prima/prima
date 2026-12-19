@@ -287,16 +287,11 @@ else
 	endif
 endif
 
-# Invoke the binary by gdb using $(TOOLS_DIR)/run_gdb, which is a wrapper script. It does two
-# things: 1) It runs the binary under gdb in the batch mode and the -return-child-result mode, so
-# that the exit code of the binary is returned as the exit code of gdb. 2) If gdb fails (e.g., the
-# binary crashes), it records the exit code of gdb in a specified file and exits successfully.
-# In this way, the Makefile receipt can continue to call `checktest` to check the log file regardless
-# of the failure. The exit code will be checked after the test by reading the aforementioned file.
-# For more details, see $(TOOLS_DIR)/run_gdb.
+# Run test binaries in a debugger where available. The wrappers record failures in a specified
+# file while exiting successfully, allowing the Makefile receipt to continue checking the log.
+# For more details, see $(TOOLS_DIR)/run_gdb and $(TOOLS_DIR)/run_lldb.
 ifeq ($(OSTYPE), MAC)
-	# On GitHub Actions, gdb does not work out of the box due to security restrictions.
-	GDB :=
+	GDB := bash $(TOOLS_DIR)/run_lldb
 else
 	GDB := bash $(TOOLS_DIR)/run_gdb
 endif
