@@ -508,6 +508,9 @@ GFORT := $(GFORT) $(GFSTD) -fall-intrinsics -frecursive \
 	#-Wrealloc-lhs -Wrealloc-lhs-all
 ifeq ($(OSTYPE),LINUX)
 	GFORT := $(GFORT) -Wl,-z,noexecstack
+else ifeq ($(OSTYPE),MAC)
+	# Keep objects until dsymutil has collected their DWARF; libgfortran struggled with DWARF 5.
+	GFORT := $(GFORT) -gdwarf-4 -save-temps=obj
 endif
 
 gtest_i2_r4_d1_tst_c gtest_i4_r4_d1_tst_c gtest_i8_r4_d1_tst_c gtest_i2_r4_d0_tst_c gtest_i4_r4_d0_tst_c gtest_i8_r4_d0_tst_c: \
@@ -1055,6 +1058,12 @@ $(TESTS_C) $(TESTS_INT_C):
 	| grep -v "warning: Section .* does not match section length .* ignoring" \
 	| grep -v "clang: warning: overriding deployment version from" \
 	| tee -a "$(LOG_DIR)/$@.log"
+	@if [[ '$(OSTYPE)' = 'MAC' ]] && echo $@ | grep -q '^gtest' ; then \
+		for binary in $@_$(SUFFIXO) $@_$(SUFFIXG); do \
+			if [[ -x "$$binary" ]]; then dsymutil "$$binary" || exit $$?; fi; \
+		done; \
+		rm -f $@_*.s; \
+	fi
 	@bash $(CHCKTST) --error "$(LOG_DIR)/$@.log"
 	@bash $(CHCKTST) --warning "$(LOG_DIR)/$@.log"
 	@printf "$@ ends at $(shell date +%Y.%m.%d_%H.%M.%S).\n" | tee -a "$(LOG_DIR)/$@.log"

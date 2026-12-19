@@ -13,6 +13,10 @@ on:
       git-ref:
         description: Git Ref (Optional)
         required: false
+      diagnose-macos:
+        description: Reproduce the macOS COBYLA crash with gfortran 13
+        type: boolean
+        default: false
 
 # Show the git ref in the workflow name if it is invoked manually.
 run-name: ${{ github.event_name == 'workflow_dispatch' && format('Manual run {0}', inputs.git-ref) || '' }}
@@ -27,11 +31,11 @@ jobs:
       fail-fast: false
       matrix:
         # As of 20261212, setup-fortran does not support Arm Linux or Windows.
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.diagnose-macos && '["macos-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
         compiler: [gcc]
-        version: [13, latest]  # Too expensive to test all versions
-        solver: [newuoa, cobyla, lincoa, bobyqa, uobyqa]
-        testdim: [small, big]
+        version: ${{ fromJSON(inputs.diagnose-macos && '[13]' || '[13, "latest"]') }}  # Too expensive to test all versions
+        solver: ${{ fromJSON(inputs.diagnose-macos && '["cobyla"]' || '["newuoa", "cobyla", "lincoa", "bobyqa", "uobyqa"]') }}
+        testdim: ${{ fromJSON(inputs.diagnose-macos && '["small"]' || '["small", "big"]') }}
 
         exclude:
 
@@ -175,14 +179,18 @@ jobs:
           timelimit: 320m
           command: |
             IK=i$(( 2**(1 + $(date +%-d) % 3) ))
-            echo "IK=${IK}"
-            echo "IK=${IK}" >> "$GITHUB_ENV"
             # Use $(( )) rather than $(expr ). See https://unix.stackexchange.com/questions/63166/bash-e-exits-when-let-or-expr-evaluates-to-0
             export TESTDIM=${{ matrix.testdim }}
             echo "TESTDIM=$TESTDIM" >> "$GITHUB_ENV"
             FFLAGS=-O$(($(date +%-d) % 5))
             FFLAGS=${FFLAGS/O0/g}
             FFLAGS=${FFLAGS/O4/fast}
+            if [[ "${{ inputs.diagnose-macos }}" == "true" ]]; then
+                IK=i2
+                FFLAGS=-O3
+            fi
+            echo "IK=${IK}"
+            echo "IK=${IK}" >> "$GITHUB_ENV"
             export FFLAGS
             echo "FFLAGS=$FFLAGS"
             echo "FFLAGS=$FFLAGS" >> "$GITHUB_ENV"

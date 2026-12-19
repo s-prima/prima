@@ -8,7 +8,7 @@ trap 'rm -f "$log_file"' EXIT
 lldb --batch -k "thread backtrace all" -o run -- "$1" 2>&1 | tee "$log_file"
 lldb_status=${PIPESTATUS[0]}
 
-if [[ $lldb_status -ne 0 ]] || grep -Eq 'stop reason = (signal|exception)|Process [0-9]+ stopped' "$log_file"; then
+if [[ $lldb_status -ne 0 ]] || grep -Eq 'stop reason = (signal|exception)|Process [0-9]+ stopped|exited with status = [1-9][0-9]*' "$log_file"; then
     [[ $lldb_status -ne 0 ]] || lldb_status=1
     echo "$lldb_status" > "$2"
 fi
