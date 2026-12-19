@@ -188,6 +188,7 @@ jobs:
             if [[ "${{ inputs.diagnose-macos }}" == "true" ]]; then
                 IK=i2
                 FFLAGS=-O3
+                export TESTSEED=2651
             fi
             echo "IK=${IK}"
             echo "IK=${IK}" >> "$GITHUB_ENV"
