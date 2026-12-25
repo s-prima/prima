@@ -13,6 +13,10 @@ on:
       git-ref:
         description: Git Ref (Optional)
         required: false
+      reproduce-bobyqa:
+        description: Reproduce the Ubuntu gfortran BOBYQA failure
+        type: boolean
+        default: false
 
 # Show the git ref in the workflow name if it is invoked manually.
 run-name: ${{ github.event_name == 'workflow_dispatch' && format('Manual run {0}', inputs.git-ref) || '' }}
@@ -27,11 +31,11 @@ jobs:
       fail-fast: false
       matrix:
         # As of 20261212, setup-fortran does not support Arm Linux or Windows.
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.reproduce-bobyqa && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest","macos-latest"]') }}
         compiler: [gcc]
-        version: [13, latest]  # Too expensive to test all versions
-        solver: [newuoa, cobyla, lincoa, bobyqa, uobyqa]
-        testdim: [small, big]
+        version: ${{ fromJSON(inputs.reproduce-bobyqa && '["latest"]' || '[13,"latest"]') }}  # Too expensive to test all versions
+        solver: ${{ fromJSON(inputs.reproduce-bobyqa && '["bobyqa"]' || '["newuoa","cobyla","lincoa","bobyqa","uobyqa"]') }}
+        testdim: ${{ fromJSON(inputs.reproduce-bobyqa && '["small"]' || '["small","big"]') }}
 
         exclude:
 
@@ -183,6 +187,14 @@ jobs:
             FFLAGS=-O$(($(date +%-d) % 5))
             FFLAGS=${FFLAGS/O0/g}
             FFLAGS=${FFLAGS/O4/fast}
+            if [[ '${{ inputs.reproduce-bobyqa }}' == 'true' ]]; then
+                IK=i2
+                FFLAGS=-fast
+                export TESTSEED=2652
+                echo "IK=${IK}"
+                echo "IK=${IK}" >> "$GITHUB_ENV"
+                echo "TESTSEED=${TESTSEED}"
+            fi
             export FFLAGS
             echo "FFLAGS=$FFLAGS"
             echo "FFLAGS=$FFLAGS" >> "$GITHUB_ENV"
